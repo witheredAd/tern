@@ -165,8 +165,10 @@ pub struct TypstView {
 	engine:           Box<dyn TypstEngine>,
 	/// Document version last synced into the compiler.
 	pub(super) version: Option<u64>,
-	/// Monotonic compile/query generation counter.
+	/// Monotonic compile generation counter (incremented only on text/document changes).
 	generation:       u64,
+	/// Monotonic caret/selection query generation counter.
+	caret_gen:        u64,
 	/// Monotonic interactive query sequence counter.
 	seq:              u64,
 	/// Pending compile generation in flight (for `settled()`).
@@ -276,6 +278,7 @@ impl TypstView {
 			engine,
 			version: None,
 			generation: 0,
+			caret_gen: 0,
 			seq: 0,
 			pending_gen: None,
 			selection: Selection::caret(0),
@@ -547,8 +550,8 @@ impl TypstView {
 	}
 
 	pub(super) fn request_caret_query(&mut self, doc: &Document) {
-		self.generation = self.generation.wrapping_add(1);
-		let generation = self.generation;
+		self.caret_gen = self.caret_gen.wrapping_add(1);
+		let generation = self.caret_gen;
 		let (workspace, offset, selection, preedit_range) = self.build_snapshot(doc);
 		self.last_snapshot = Some(workspace.clone());
 		self.engine.send(EngineCmd::QueryCaret {
@@ -866,7 +869,7 @@ impl TypstView {
 				preedit_boxes,
 				..
 			} => {
-				if generation < self.generation {
+				if generation < self.caret_gen {
 					return;
 				}
 				self.caret = caret;
