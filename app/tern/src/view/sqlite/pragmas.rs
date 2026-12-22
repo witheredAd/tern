@@ -616,7 +616,7 @@ impl PragmasView {
 				self.read = true;
 				self.failed = None;
 				let loaded = &self.loaded;
-				self.edits.retain(|n, v| loaded.get(n) != Some(v));
+				self.edits.retain(|n, v| loaded.get(n) != Some(&*v));
 			},
 			Err(e) => self.failed = Some(e),
 		}

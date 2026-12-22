@@ -670,7 +670,7 @@ pub(super) fn add_tags(app: &mut Tern, id: u64, tags: &[String]) {
 		}
 		if let Value::Array(list) = list {
 			for tag in tags {
-				if !list.iter().any(|t| t.as_str() == Some(tag)) {
+				if !list.iter().any(|t| t.as_str() == Some(tag.as_str())) {
 					list.push(Value::String(tag.clone()));
 				}
 			}

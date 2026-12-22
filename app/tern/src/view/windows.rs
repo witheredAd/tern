@@ -559,7 +559,7 @@ fn follow<T: Clone + PartialEq>(
 	mine: &mut T,
 ) -> bool {
 	let opening = seen.is_none() && process.is_some();
-	let decided = seen.as_ref() != Some(mine) && !opening && process.as_ref() != Some(mine);
+	let decided = seen.as_ref() != Some(&*mine) && !opening && process.as_ref() != Some(&*mine);
 	if decided {
 		*process = Some(mine.clone());
 	} else if let Some(value) = process.as_ref() {

@@ -375,7 +375,7 @@ pub fn extract(path: &Path, bytes: &[u8]) -> Option<FactSheet> {
 	}
 	if is_id3v2_header(bytes) {
 		if let Some(after) = id3v2_total_len(bytes)
-			&& bytes.get(after..after.saturating_add(4)) == Some(b"fLaC")
+			&& bytes.get(after..after.saturating_add(4)) == Some(b"fLaC".as_slice())
 		{
 			let mut id3_fallback = AudioMeta::default();
 			let mut cover_is_front = false;
@@ -1270,7 +1270,7 @@ fn parse_mp3(bytes: &[u8]) -> Option<FactSheet> {
 
 /// Parses a `FLAC` metadata block stream starting at `start` (`b"fLaC"`).
 fn parse_flac(bytes: &[u8], start: usize, id3_fallback: Option<AudioMeta>) -> Option<FactSheet> {
-	if bytes.get(start..start.saturating_add(4)) != Some(b"fLaC") {
+	if bytes.get(start..start.saturating_add(4)) != Some(b"fLaC".as_slice()) {
 		return None;
 	}
 	let mut meta = AudioMeta {

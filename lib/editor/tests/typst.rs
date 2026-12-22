@@ -10,10 +10,7 @@ use std::{
 use stencil_code::{Document, FileMeta, Kind, Mode};
 use stencil_editor::{
 	EditorSource, FileView,
-	typst::engine::{
-		EngineCmd, EngineEvent, PixelFormat, TypstEngine, WorkspaceSnapshot, find_sidecar_binary,
-		spawn_sidecar,
-	},
+	typst::engine::{EngineCmd, EngineEvent, PixelFormat, WorkspaceSnapshot, spawn_engine},
 };
 use stencil_textbuf::{Rope, encoding};
 use stencil_thread::Wake;
@@ -21,12 +18,7 @@ use stencil_ui::{Document as UiDoc, EditCommand, InputEvent};
 
 #[test]
 fn sidecar_compiles_chinese_and_math_to_premul_bitmap() {
-	let Some(bin) = find_sidecar_binary() else {
-		eprintln!("skipping sidecar test: tylina-tinymist not found");
-		return;
-	};
-	eprintln!("testing sidecar binary: {}", bin.display());
-	let eng = spawn_sidecar(Wake::Noop);
+	let eng = spawn_engine(Wake::Noop);
 	let ws = WorkspaceSnapshot::from_path(
 		Some(Path::new("/tmp/tern-typst-int.typ")),
 		1,

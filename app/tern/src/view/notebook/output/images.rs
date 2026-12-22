@@ -883,7 +883,7 @@ pub fn header_size(src: Src<'_>) -> Option<gfx::Size> {
 
 /// Width and height from a PNG (`IHDR`) or GIF (logical screen) header.
 fn dimensions(head: &[u8]) -> Option<[u32; 2]> {
-	if head.starts_with(b"\x89PNG\r\n\x1a\n") && head.get(12..16) == Some(b"IHDR") {
+	if head.starts_with(b"\x89PNG\r\n\x1a\n") && head.get(12..16) == Some(b"IHDR".as_slice()) {
 		let be = |at: usize| Some(u32::from_be_bytes(*head.get(at..)?.first_chunk()?));
 		return Some([be(16)?, be(20)?]).filter(|[w, h]| *w > 0 && *h > 0);
 	}

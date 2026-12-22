@@ -153,7 +153,7 @@ fn open_resolved(app: &mut Tern, mut open: Open, pages: bool) -> Option<u64> {
 					&& app.session.pane(id).is_some_and(|p| {
 						p.notebook().is_some_and(|b| b.path == *path)
 							|| p.sqlite().is_some_and(|b| {
-								b.target.path() == Some(path) || b.project_file.as_ref() == Some(path)
+								b.target.path() == Some(path.as_path()) || b.project_file.as_ref() == Some(path)
 							})
 							|| p.disasm().is_some_and(|b| b.path == *path)
 							|| url

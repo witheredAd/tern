@@ -111,7 +111,7 @@ stencil-vcs = { path = "lib/vcs" }
 stencil-vim = { path = "lib/vim" }
 stencil-webview = { path = "lib/webview" }
 stencil-window = { path = "lib/window" }
-tylina-bridge = { git = "https://github.com/witheredAd/tylina-bridge", branch = "main" }
+tylina-bridge = { git = "https://github.com/witheredAd/tylina-bridge", branch = "main", features = ["inproc"] }
 # Without Tern's default features: under workspace feature unification
 # (.cargo/config.toml) a dependent asking for them (tern-tray) turned them
 # on in every build, CI's `--no-default-features` ones too, shipping the
@@ -755,9 +755,9 @@ ureq = { version = "3.5.0", default-features = false, features = ["rustls", "pla
 url = "2.5.8"
 # `just web` builds through wasm-pack, which fetches the bindgen CLI matching
 # the locked version.
-wasm-bindgen = "0.2.129"
+wasm-bindgen = "0.2.126"
 wasm-bindgen-futures = "0.4"
-wasm-bindgen-test = "0.3.79"
+wasm-bindgen-test = "0.3.76"
 # stencil-platform (Linux): the Wayland client on the system libwayland,
 # loaded at run time (`dlopen`: no pkg-config or link-time library), so
 # Vulkan and EGL present through its `wl_display`; the cursor theme loader;
@@ -1382,3 +1382,28 @@ sysinfo = { path = "vendor/sysinfo" }
 tracing-core = { path = "vendor/tracing-core" }
 tree-sitter = { path = "vendor/tree-sitter" }
 x11rb = { path = "vendor/x11rb" }
+typst = { git = "https://github.com/Myriad-Dreamin/typst.git", tag = "tinymist/v0.15.1" }
+typst-bundle = { git = "https://github.com/Myriad-Dreamin/typst.git", tag = "tinymist/v0.15.1" }
+typst-eval = { git = "https://github.com/Myriad-Dreamin/typst.git", tag = "tinymist/v0.15.1" }
+typst-html = { git = "https://github.com/Myriad-Dreamin/typst.git", tag = "tinymist/v0.15.1" }
+typst-layout = { git = "https://github.com/Myriad-Dreamin/typst.git", tag = "tinymist/v0.15.1" }
+typst-library = { git = "https://github.com/Myriad-Dreamin/typst.git", tag = "tinymist/v0.15.1" }
+typst-macros = { git = "https://github.com/Myriad-Dreamin/typst.git", tag = "tinymist/v0.15.1" }
+typst-pdf = { git = "https://github.com/Myriad-Dreamin/typst.git", tag = "tinymist/v0.15.1" }
+typst-realize = { git = "https://github.com/Myriad-Dreamin/typst.git", tag = "tinymist/v0.15.1" }
+typst-render = { git = "https://github.com/Myriad-Dreamin/typst.git", tag = "tinymist/v0.15.1" }
+typst-svg = { git = "https://github.com/Myriad-Dreamin/typst.git", tag = "tinymist/v0.15.1" }
+typst-syntax = { git = "https://github.com/Myriad-Dreamin/typst.git", tag = "tinymist/v0.15.1" }
+typst-timing = { git = "https://github.com/Myriad-Dreamin/typst.git", tag = "tinymist/v0.15.1" }
+typst-utils = { git = "https://github.com/Myriad-Dreamin/typst.git", tag = "tinymist/v0.15.1" }
+typst-shim = { git = "https://github.com/tylina/tylina.git", rev = "04ccfebcaf7d3c3bf19e234f4d95393247ffab23" }
+typstyle-core = { git = "https://github.com/Myriad-Dreamin/typstyle.git", rev = "992f36112200bc0ea61df8a7c2af6d9ae56781dd" }
+tinymist-package = { git = "https://github.com/tylina/tylina.git", rev = "04ccfebcaf7d3c3bf19e234f4d95393247ffab23" }
+tinymist-project = { git = "https://github.com/tylina/tylina.git", rev = "04ccfebcaf7d3c3bf19e234f4d95393247ffab23" }
+tinymist-std = { git = "https://github.com/tylina/tylina.git", rev = "04ccfebcaf7d3c3bf19e234f4d95393247ffab23" }
+tinymist-task = { git = "https://github.com/tylina/tylina.git", rev = "04ccfebcaf7d3c3bf19e234f4d95393247ffab23" }
+tinymist-vfs = { git = "https://github.com/tylina/tylina.git", rev = "04ccfebcaf7d3c3bf19e234f4d95393247ffab23" }
+tinymist-world = { git = "https://github.com/tylina/tylina.git", rev = "04ccfebcaf7d3c3bf19e234f4d95393247ffab23" }
+phf_codegen = { git = "https://github.com/conradludgate/rust-phf", rev = "b6bba7216937ad4808c1a7097017aa88551a4463" }
+phf_generator = { git = "https://github.com/conradludgate/rust-phf", rev = "b6bba7216937ad4808c1a7097017aa88551a4463" }
+phf_shared = { git = "https://github.com/conradludgate/rust-phf", rev = "b6bba7216937ad4808c1a7097017aa88551a4463" }

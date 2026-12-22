@@ -2032,7 +2032,7 @@ impl Daemon {
 		let line = kept_line(&program, &launch).and_then(|line| {
 			let shell = h.kept_shell.as_ref()?;
 			let cwd = shell.child_pid().and_then(process::cwd);
-			if cwd.as_deref() == Some(&launch.cwd) {
+			if cwd.as_deref() == Some(launch.cwd.as_str()) {
 				Some(line)
 			} else {
 				state::Flavor::of(&program)?.in_dir(&launch.cwd, &line)

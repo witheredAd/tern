@@ -227,7 +227,7 @@ impl TypstView {
 		source: EditorSource,
 		waker: Wake,
 	) -> TypstHandle {
-		let engine = Box::new(engine::spawn_sidecar(waker));
+		let engine = engine::spawn_engine(waker);
 		Self::mount_with_engine(ui, parent, source, engine)
 	}
 

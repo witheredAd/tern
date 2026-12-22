@@ -635,7 +635,7 @@ fn row_action(doc: &mut Document, prefs: kit::Prefs, act: &SegRowAction) {
 		SegRowAction::Tap(_) => {
 			super::with_model(doc, prefs, |model| {
 				let open = &mut model.segments.open;
-				*open = (open.as_deref() != Some(&name)).then_some(name);
+				*open = (open.as_deref() != Some(name.as_str())).then_some(name);
 			});
 			refresh(doc, prefs, None);
 			defer(doc, |app| app.render());

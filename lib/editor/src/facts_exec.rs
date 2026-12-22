@@ -253,14 +253,14 @@ fn is_pe_magic(head: &[u8]) -> bool {
 /// Returns the offset of `"PE\0\0"` if `head` is a valid DOS `MZ` stub whose
 /// `e_lfanew` points to `"PE\0\0"` inside `head`.
 fn pe_header_offset(head: &[u8]) -> Option<usize> {
-	if head.len() < 64 || head.get(..2) != Some(b"MZ") {
+	if head.len() < 64 || head.get(..2) != Some(b"MZ".as_slice()) {
 		return None;
 	}
 	let lfanew = usize::try_from(read_u32_le(head, 60)?).ok()?;
 	if lfanew < 4 {
 		return None;
 	}
-	(slice(head, lfanew, 4) == Some(b"PE\0\0")).then_some(lfanew)
+	(slice(head, lfanew, 4) == Some(b"PE\0\0".as_slice())).then_some(lfanew)
 }
 
 /// Whether `head` begins with the WebAssembly binary magic and version 1
@@ -442,7 +442,7 @@ fn elf_arch_name(machine: u16) -> String {
 /// Parses an ELF binary (32-bit or 64-bit, little- or big-endian) into a
 /// [`FactSheet`].
 fn parse_elf(bytes: &[u8]) -> Option<FactSheet> {
-	if bytes.len() < 16 || bytes.get(..4) != Some(b"\x7fELF") {
+	if bytes.len() < 16 || bytes.get(..4) != Some(b"\x7fELF".as_slice()) {
 		return None;
 	}
 	let is_64 = match read_u8(bytes, 4)? {
@@ -1891,7 +1891,7 @@ fn skip_wasm_valtype(bytes: &[u8], pos: &mut usize) -> Option<()> {
 
 /// Parses a WebAssembly binary module (`\0asm\x01\0\0\0`) into a [`FactSheet`].
 fn parse_wasm(bytes: &[u8]) -> Option<FactSheet> {
-	if bytes.len() < 8 || bytes.get(..4) != Some(b"\0asm") {
+	if bytes.len() < 8 || bytes.get(..4) != Some(b"\0asm".as_slice()) {
 		return None;
 	}
 	let version = read_u32_le(bytes, 4)?;

@@ -693,7 +693,7 @@ impl<'a> JsonParser<'a> {
 	fn parse_unicode_escape(&mut self) -> Option<char> {
 		let code = self.parse_hex4()?;
 		if (0xd800..=0xdbff).contains(&code) {
-			if slice(self.src, self.pos, 2) != Some(b"\\u") {
+			if slice(self.src, self.pos, 2) != Some(b"\\u".as_slice()) {
 				return None;
 			}
 			self.pos += 2;

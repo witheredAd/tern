@@ -866,7 +866,7 @@ fn section(app: &Tern, kind: Kind) -> Section {
 					.branches
 					.iter()
 					.filter(|b| {
-						b.remote.as_deref() == Some(&remote.name)
+						b.remote.as_deref() == Some(remote.name.as_str())
 							&& !b.name.ends_with("/HEAD")
 							&& keep(&b.name)
 					})
