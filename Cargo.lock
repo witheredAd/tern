@@ -8101,6 +8101,7 @@ dependencies = [
  "stencil-webview",
  "thiserror 2.0.21",
  "tracing",
+ "tylina-bridge",
  "web-time",
  "x509-parser 0.18.1",
  "xutf",
@@ -10808,6 +10809,15 @@ name = "twox-hash"
 version = "2.1.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "86a801b3cea342a06d468c8710662aa29e5e05e4f5c0d62f00bbb7f2ad7941c2"
+
+[[package]]
+name = "tylina-bridge"
+version = "0.1.0"
+source = "git+https://github.com/witheredAd/tylina-bridge?branch=main#8fa3458171f5101691248afafbbd349879608970"
+dependencies = [
+ "png",
+ "serde_json",
+]
 
 [[package]]
 name = "typeid"

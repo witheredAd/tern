@@ -466,11 +466,11 @@ impl TypstView {
 				true
 			},
 			EditCommand::MoveUp { extend } => {
-				self.request_visual_nav(doc, NavDirection::Up, NavGranularity::VisualLine, extend);
+				self.request_visual_nav(doc, NavDirection::Up, NavGranularity::Character, extend);
 				true
 			},
 			EditCommand::MoveDown { extend } => {
-				self.request_visual_nav(doc, NavDirection::Down, NavGranularity::VisualLine, extend);
+				self.request_visual_nav(doc, NavDirection::Down, NavGranularity::Character, extend);
 				true
 			},
 			EditCommand::PageUp { .. } => {

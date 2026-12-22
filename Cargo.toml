@@ -111,6 +111,7 @@ stencil-vcs = { path = "lib/vcs" }
 stencil-vim = { path = "lib/vim" }
 stencil-webview = { path = "lib/webview" }
 stencil-window = { path = "lib/window" }
+tylina-bridge = { git = "https://github.com/witheredAd/tylina-bridge", branch = "main" }
 # Without Tern's default features: under workspace feature unification
 # (.cargo/config.toml) a dependent asking for them (tern-tray) turned them
 # on in every build, CI's `--no-default-features` ones too, shipping the

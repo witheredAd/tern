@@ -69,6 +69,7 @@ stencil-ui.workspace = true
 stencil-webview.workspace = true
 thiserror.workspace = true
 tracing.workspace = true
+tylina-bridge.workspace = true
 web-time.workspace = true
 x509-parser.workspace = true
 xutf.workspace = true

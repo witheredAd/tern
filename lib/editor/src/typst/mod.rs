@@ -12,7 +12,7 @@ pub mod engine;
 pub mod input;
 mod paint;
 
-use std::{cell::RefCell, rc::Rc};
+use std::{cell::RefCell, path::Path, rc::Rc};
 
 use stencil_code::Document;
 use stencil_kit::caret::CursorStyle;
@@ -28,7 +28,7 @@ use stencil_ui::{
 use self::{
 	engine::{
 		CaretPosition, EngineCmd, EngineEvent, NavDirection, NavGranularity, PageMetrics,
-		SelectionBox, SidecarEngine, TypstCommand, TypstEngine, WorkspaceSnapshot,
+		PixelFormat, SelectionBox, TypstCommand, TypstEngine, WorkspaceSnapshot, splice_preedit,
 	},
 	input::{Did, clamp_char_boundary, word_range_at},
 	paint::{SharedScene, TypstPageSlot, TypstScene, TypstStagePainted},
@@ -183,6 +183,8 @@ pub struct TypstView {
 	preedit_boxes:    Vec<SelectionBox>,
 	/// Sticky X coordinate (Typst points) for Up/Down line navigation.
 	pub(super) preferred_x: Option<f64>,
+	/// Pending visual navigation direction for cross-block source-line fallback.
+	pending_nav:      Option<NavDirection>,
 	/// Whether edits are permitted.
 	pub(super) editable: bool,
 	/// Whether OS IME is enabled.
@@ -223,7 +225,7 @@ impl TypstView {
 		source: EditorSource,
 		waker: Wake,
 	) -> TypstHandle {
-		let engine = Box::new(SidecarEngine::spawn(waker));
+		let engine = Box::new(engine::spawn_sidecar(waker));
 		Self::mount_with_engine(ui, parent, source, engine)
 	}
 
@@ -282,6 +284,7 @@ impl TypstView {
 			selection_boxes: Vec::new(),
 			preedit_boxes: Vec::new(),
 			preferred_x: None,
+			pending_nav: None,
 			editable: true,
 			ime: true,
 			cursor: CursorStyle::PLAIN,
@@ -510,22 +513,13 @@ impl TypstView {
 		self.source_revision = self.source_revision.wrapping_add(1);
 		let raw = doc.text.text(0..doc.text.len()).into_owned();
 		let sel = self.clamped_selection(doc);
+		let path = (!doc.meta.path.is_empty()).then(|| Path::new(doc.meta.path.as_str()));
 		if let Some(pre) = &self.preedit {
-			let from = sel.start();
-			let to = sel.end();
-			let mut preview = String::with_capacity(raw.len() + pre.text.len());
-			preview.push_str(&raw[..from]);
-			preview.push_str(&pre.text);
-			preview.push_str(&raw[to..]);
-			let pre_end = from + pre.text.len();
-			let caret_in_pre = pre
-				.cursor
-				.map_or(pre.text.len(), |(_, c)| c.min(pre.text.len()));
-			let snap =
-				WorkspaceSnapshot::from_path(&doc.meta.path, self.source_revision, preview);
-			(snap, from + caret_in_pre, None, Some((from, pre_end)))
+			let spliced = splice_preedit(&raw, sel.start(), sel.end(), &pre.text, pre.cursor);
+			let snap = WorkspaceSnapshot::from_path(path, self.source_revision, spliced.contents);
+			(snap, spliced.caret_offset, None, Some(spliced.preedit_range))
 		} else {
-			let snap = WorkspaceSnapshot::from_path(&doc.meta.path, self.source_revision, raw);
+			let snap = WorkspaceSnapshot::from_path(path, self.source_revision, raw);
 			let range = (!sel.is_empty()).then_some((sel.start(), sel.end()));
 			(snap, sel.head, range, None)
 		}
@@ -544,9 +538,11 @@ impl TypstView {
 			workspace,
 			render_pages,
 			ppi,
+			pixel_format: PixelFormat::PremulRgba8,
 			caret_offset,
 			selection,
 			preedit_range,
+			lens_range: None,
 		});
 	}
 
@@ -561,6 +557,7 @@ impl TypstView {
 			offset,
 			selection,
 			preedit_range,
+			lens_range: None,
 		});
 	}
 
@@ -578,6 +575,7 @@ impl TypstView {
 			.preferred_x
 			.or_else(|| self.caret.map(|c| f64::from(c.x_pt)));
 		self.preferred_x = preferred_x;
+		self.pending_nav = Some(direction);
 		self.engine.send(EngineCmd::VisualNav {
 			seq,
 			workspace,
@@ -821,6 +819,7 @@ impl TypstView {
 			workspace,
 			pages: needed,
 			ppi,
+			pixel_format: PixelFormat::PremulRgba8,
 		});
 	}
 
@@ -838,6 +837,7 @@ impl TypstView {
 				caret,
 				selection_boxes,
 				preedit_boxes,
+				..
 			} => {
 				if generation < self.generation {
 					return;
@@ -859,7 +859,13 @@ impl TypstView {
 				self.publish_ime_caret(ui);
 				self.sync_preedit_pill(ui);
 			},
-			EngineEvent::CaretReady { generation, caret, selection_boxes, preedit_boxes } => {
+			EngineEvent::CaretReady {
+				generation,
+				caret,
+				selection_boxes,
+				preedit_boxes,
+				..
+			} => {
 				if generation < self.generation {
 					return;
 				}
@@ -925,6 +931,7 @@ impl TypstView {
 					self.preferred_x = Some(px);
 				}
 				if let Some(at) = offset {
+					self.pending_nav = None;
 					let len = doc.text.len();
 					let clamped = clamp_char_boundary(&doc.text, at.min(len));
 					let anchor = if extend {
@@ -943,6 +950,48 @@ impl TypstView {
 					self.ensure_caret_visible(ui);
 					self.publish_ime_caret(ui);
 					out.push(Did::Moved);
+				} else if let Some(dir) = self.pending_nav.take() {
+					let total_lines = doc.text.len_lines();
+					let cur_head = self.clamped_selection(doc).head;
+					let cur_line = doc.text.byte_to_line(cur_head);
+					let cur_col = doc
+						.text
+						.text(doc.text.line_to_byte(cur_line)..cur_head)
+						.chars()
+						.count();
+					let target_line = match dir {
+						NavDirection::Up if cur_line > 0 => {
+							let mut l = cur_line - 1;
+							while l > 0 && doc.text.line(l).trim().is_empty() {
+								l -= 1;
+							}
+							Some(l)
+						},
+						NavDirection::Down if cur_line + 1 < total_lines => {
+							let mut l = cur_line + 1;
+							while l + 1 < total_lines && doc.text.line(l).trim().is_empty() {
+								l += 1;
+							}
+							Some(l)
+						},
+						_ => None,
+					};
+					if let Some(tl) = target_line {
+						let line_start = doc.text.line_to_byte(tl);
+						let line_str = doc.text.line(tl);
+						let trimmed = line_str.trim_end_matches(['\n', '\r']);
+						let col_byte = trimmed
+							.char_indices()
+							.nth(cur_col)
+							.map_or(trimmed.len(), |(b, _)| b);
+						let next_head = line_start + col_byte;
+						let anchor = if extend {
+							self.clamped_selection(doc).anchor
+						} else {
+							next_head
+						};
+						self.set_selection(ui, doc, Selection::new(anchor, next_head), out);
+					}
 				}
 			},
 			EngineEvent::CommandPlanned { seq, edits, selection_start, selection_end } => {
@@ -1022,20 +1071,10 @@ impl TypstView {
 		}
 	}
 
-	/// Positions a lightweight floating preedit indicator right at the caret during
-	/// OS IME composition so the user gets 0ms pinyin/candidate feedback while Typst renders.
+	/// Inline IME preedit is rendered directly inside the Typst page with an
+	/// underline, so keep the legacy floating pill hidden to avoid duplication.
 	pub(super) fn sync_preedit_pill(&self, ui: &mut stencil_ui::Document) {
-		let Some(pre) = &self.preedit else {
-			ui.add_class(self.preedit_el, "ed-off");
-			return;
-		};
-		ui.remove_class(self.preedit_el, "ed-off");
-		ui!(patch ui, self.preedit_el => <div class="ed-typst-preedit">{pre.text.clone()}</div>);
-		if let Some(local) = self.caret_canvas_rect() {
-			ui.style(self.preedit_el)
-				.set(P::Left, Length::Px(local.x))
-				.set(P::Top, Length::Px((local.y - 24.0).max(4.0)));
-		}
+		ui.add_class(self.preedit_el, "ed-off");
 	}
 
 	fn set_diagnostic(&mut self, ui: &mut stencil_ui::Document, msg: Option<String>) {
@@ -1167,9 +1206,9 @@ mod tests {
 		let Some(_) = engine::find_sidecar_binary() else {
 			return;
 		};
-		let eng = SidecarEngine::spawn(Wake::Noop);
+		let eng = engine::spawn_sidecar(Wake::Noop);
 		let ws = WorkspaceSnapshot::from_path(
-			"/tmp/tern-typst-unit.typ",
+			Some(Path::new("/tmp/tern-typst-unit.typ")),
 			1,
 			"= 你好 Typst\n\n测试中文输入 $E = m c^2$\n".into(),
 		);
@@ -1178,9 +1217,11 @@ mod tests {
 			workspace:     ws,
 			render_pages:  vec![0],
 			ppi:           144.0,
+			pixel_format:  PixelFormat::PremulRgba8,
 			caret_offset:  5,
 			selection:     Some((2, 8)),
 			preedit_range: None,
+			lens_range:    None,
 		});
 		let deadline = std::time::Instant::now() + std::time::Duration::from_secs(15);
 		let mut got_layout = false;

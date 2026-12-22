@@ -2,6 +2,7 @@
 
 use std::{
 	cell::RefCell,
+	path::Path,
 	rc::Rc,
 	time::{Duration, Instant},
 };
@@ -9,7 +10,10 @@ use std::{
 use stencil_code::{Document, FileMeta, Kind, Mode};
 use stencil_editor::{
 	EditorSource, FileView,
-	typst::engine::{EngineCmd, EngineEvent, SidecarEngine, TypstEngine, WorkspaceSnapshot, find_sidecar_binary},
+	typst::engine::{
+		EngineCmd, EngineEvent, PixelFormat, TypstEngine, WorkspaceSnapshot, find_sidecar_binary,
+		spawn_sidecar,
+	},
 };
 use stencil_textbuf::{Rope, encoding};
 use stencil_thread::Wake;
@@ -22,9 +26,9 @@ fn sidecar_compiles_chinese_and_math_to_premul_bitmap() {
 		return;
 	};
 	eprintln!("testing sidecar binary: {}", bin.display());
-	let eng = SidecarEngine::spawn(Wake::Noop);
+	let eng = spawn_sidecar(Wake::Noop);
 	let ws = WorkspaceSnapshot::from_path(
-		"/tmp/tern-typst-int.typ",
+		Some(Path::new("/tmp/tern-typst-int.typ")),
 		1,
 		"= 你好 Typst\n\n测试中文输入 $E = m c^2$\n".into(),
 	);
@@ -33,9 +37,11 @@ fn sidecar_compiles_chinese_and_math_to_premul_bitmap() {
 		workspace:     ws.clone(),
 		render_pages:  vec![0],
 		ppi:           144.0,
+		pixel_format:  PixelFormat::PremulRgba8,
 		caret_offset:  5,
 		selection:     Some((2, 8)),
 		preedit_range: None,
+		lens_range:    None,
 	});
 	let deadline = Instant::now() + Duration::from_secs(15);
 	let mut got_layout = false;
