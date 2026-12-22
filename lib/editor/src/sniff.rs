@@ -75,6 +75,7 @@ pub fn sniff(path: &Path, head: &[u8]) -> Kind {
 		// An SVG, diagram, data or task file is text; one with NULs is not.
 		Kind::Code
 		| Kind::Markdown
+		| Kind::Typst
 		| Kind::Vector
 		| Kind::Diagram
 		| Kind::Data
@@ -88,6 +89,7 @@ pub fn sniff(path: &Path, head: &[u8]) -> Kind {
 		},
 		Kind::Code
 		| Kind::Markdown
+		| Kind::Typst
 		| Kind::Vector
 		| Kind::Diagram
 		| Kind::Data

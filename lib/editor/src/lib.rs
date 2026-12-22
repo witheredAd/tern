@@ -43,6 +43,7 @@ pub mod slides;
 mod sniff;
 pub mod table;
 mod touch_git;
+pub mod typst;
 
 pub use archive_view::{ArchiveHandle, ArchiveView};
 pub use av::{AudioHandle, AudioView, Handoff, VideoHandle, VideoView};
@@ -71,6 +72,7 @@ pub use slides::{SlidesHandle, SlidesView};
 pub use sniff::{MAGIC_RULES, MagicRule, SNIFF_LEN, sniff};
 use stencil_ui::{Sheet, sheet};
 pub use table::{TableHandle, TableView};
+pub use typst::{TypstHandle, TypstView};
 
 /// The views' stylesheets in cascade order, the code view's last; hosts add
 /// them after kit's (Tern: after its own).
@@ -78,6 +80,7 @@ pub const SHEETS: &[Sheet] = &[
 	sheet!("../styles/file.css"),
 	sheet!("../styles/media.css"),
 	sheet!("../styles/mdedit.css"),
+	sheet!("../styles/typst.css"),
 	sheet!("../styles/pdf.css"),
 	sheet!("../styles/slides.css"),
 	sheet!("../styles/archive.css"),

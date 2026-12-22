@@ -373,7 +373,7 @@ pub fn toggle_wrap(app: &mut Tern, id: u64) {
 	let Some(kind) = app.session.pane(id).and_then(Pane::file).map(|b| b.kind) else {
 		return;
 	};
-	let prose = matches!(kind, Kind::Markdown | Kind::Markup)
+	let prose = matches!(kind, Kind::Markdown | Kind::Markup | Kind::Typst)
 		|| is_prose(
 			app.session
 				.pane(id)
@@ -411,7 +411,7 @@ pub(super) fn wraps_block(
 	block: &crate::session::FileBlock,
 ) -> bool {
 	let files = &settings.files;
-	if matches!(block.kind, Kind::Markdown | Kind::Markup) || is_prose(Some(&block.file.path)) {
+	if matches!(block.kind, Kind::Markdown | Kind::Markup | Kind::Typst) || is_prose(Some(&block.file.path)) {
 		files.wrap_prose
 	} else {
 		files.wrap_code
@@ -522,8 +522,15 @@ pub fn run_code_chord(app: &mut Tern, id: u64, chord: stencil_code::keys::Chord)
 	}
 }
 
-/// Runs Markdown chord `chord` on file block `id`.
+/// Runs Markdown/Typst formatting chord `chord` on file block `id`.
 pub fn run_markdown_chord(app: &mut Tern, id: u64, chord: stencil_editor::markdown::keys::Chord) {
+	if let Some(typst) = file_handle(app, id)
+		.and_then(|h| h.view(&app.ui))
+		.and_then(FileView::typst)
+	{
+		stencil_editor::typst::input::run_chord(&mut app.ui, typst.root(), chord);
+		return;
+	}
 	if let Some(md) = file_handle(app, id)
 		.and_then(|h| h.view(&app.ui))
 		.and_then(FileView::markdown)

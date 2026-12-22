@@ -16,6 +16,8 @@ pub enum Kind {
 	Code,
 	/// Markdown (`.md`, `.markdown`, `.mdown`, `.mkd`).
 	Markdown,
+	/// Typst (`.typ`): rendered WYSIWYG with an editable source view.
+	Typst,
 	/// A raster image stencil-image decodes, or a compressed SVG (`.svgz`).
 	Image,
 	/// An SVG drawing.
@@ -226,6 +228,7 @@ impl From<FileType> for Kind {
 				Self::Data
 			},
 			F::Markdown => Self::Markdown,
+			F::Typst => Self::Typst,
 			F::Svg => Self::Vector,
 			F::Svgz => Self::Image,
 			F::Pdf => Self::Pdf,
@@ -291,6 +294,8 @@ impl Kind {
 			Self::Code => &[Mode::Text, Mode::Hex],
 			Self::Markdown if rendered => &[Mode::Rendered, Mode::Source, Mode::Hex],
 			Self::Markdown => &[Mode::Source, Mode::Rendered, Mode::Hex],
+			Self::Typst if rendered => &[Mode::Rendered, Mode::Source, Mode::Hex],
+			Self::Typst => &[Mode::Source, Mode::Rendered, Mode::Hex],
 			Self::Image => &[Mode::Image, Mode::Hex],
 			Self::Vector => &[Mode::Image, Mode::Source, Mode::Hex],
 			Self::Model => &[Mode::Model, Mode::Text, Mode::Hex],
@@ -328,6 +333,7 @@ impl Kind {
 			self,
 			Self::Code
 				| Self::Markdown
+				| Self::Typst
 				| Self::Vector
 				| Self::Markup
 				| Self::Diagram
@@ -344,6 +350,7 @@ impl Kind {
 		match self {
 			Self::Code => stencil_i18n::tr!("kind.code"),
 			Self::Markdown => stencil_i18n::tr!("kind.markdown"),
+			Self::Typst => stencil_i18n::tr!("kind.typst"),
 			Self::Image => stencil_i18n::tr!("kind.image"),
 			Self::Vector => stencil_i18n::tr!("kind.vector"),
 			Self::Model => stencil_i18n::tr!("kind.model"),
@@ -376,7 +383,7 @@ impl Kind {
 			Self::Markdown => Icon::Markdown,
 			Self::Image | Self::Vector => Icon::FileImage,
 			Self::Model => Icon::Cube,
-			Self::Document | Self::Pdf | Self::Markup => Icon::Doc,
+			Self::Document | Self::Pdf | Self::Markup | Self::Typst => Icon::Doc,
 			Self::Archive => Icon::Box,
 			Self::Diagram => Icon::Diagram,
 			Self::Slides => Icon::Layers,
@@ -434,6 +441,13 @@ mod tests {
 	#[test]
 	fn guess_and_markup_kind() {
 		assert_eq!(Kind::guess(Path::new("README.md")), Kind::Markdown);
+		assert_eq!(Kind::guess(Path::new("paper.typ")), Kind::Typst);
+		assert!(Kind::Typst.is_text());
+		assert_eq!(Kind::Typst.modes(true), &[Mode::Rendered, Mode::Source, Mode::Hex]);
+		assert_eq!(Kind::Typst.modes(false), &[Mode::Source, Mode::Rendered, Mode::Hex]);
+		assert_eq!(Kind::Typst.default_mode(true), Mode::Rendered);
+		assert_eq!(Kind::Typst.icon(), stencil_icons::Icon::Doc);
+		assert!(!Kind::Typst.label().is_empty());
 		assert_eq!(Kind::guess(Path::new("report.docx")), Kind::Document);
 		assert_eq!(Kind::guess(Path::new("paper.pdf")), Kind::Pdf);
 		assert_eq!(Kind::guess(Path::new("clip.mp4")), Kind::Video);

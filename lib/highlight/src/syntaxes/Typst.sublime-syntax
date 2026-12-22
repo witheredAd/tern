@@ -1,0 +1,87 @@
+%YAML 1.2
+---
+name: Typst
+file_extensions:
+  - typ
+scope: source.typst
+
+contexts:
+  main:
+    - include: comments
+    - include: headings
+    - include: math
+    - include: raw-blocks
+    - include: code-expressions
+    - include: labels-and-refs
+    - include: formatting
+
+  comments:
+    - match: '//.*$'
+      scope: comment.line.double-slash.typst
+    - match: '/\*'
+      scope: punctuation.definition.comment.begin.typst
+      push:
+        - meta_scope: comment.block.typst
+        - match: '\*/'
+          scope: punctuation.definition.comment.end.typst
+          pop: true
+
+  headings:
+    - match: '^(\s*)(=+)(\s+)(.*)$'
+      captures:
+        2: punctuation.definition.heading.typst
+        4: markup.heading.typst
+
+  math:
+    - match: '\$'
+      scope: punctuation.definition.math.begin.typst
+      push:
+        - meta_scope: markup.math.typst
+        - match: '\$'
+          scope: punctuation.definition.math.end.typst
+          pop: true
+        - match: '\\.'
+          scope: constant.character.escape.typst
+        - match: '[a-zA-Z_][a-zA-Z0-9_-]*'
+          scope: variable.other.math.typst
+
+  raw-blocks:
+    - match: '```([a-zA-Z0-9_-]*)'
+      scope: punctuation.definition.raw.begin.typst
+      captures:
+        1: entity.name.tag.typst
+      push:
+        - meta_scope: markup.raw.block.typst
+        - match: '```'
+          scope: punctuation.definition.raw.end.typst
+          pop: true
+    - match: '`[^`]*`'
+      scope: markup.raw.inline.typst
+
+  code-expressions:
+    - match: '#(let|set|show|import|include|if|else|for|while|break|continue|return|context)\b'
+      scope: keyword.control.typst
+    - match: '#([a-zA-Z_][a-zA-Z0-9_-]*)'
+      captures:
+        0: entity.name.function.typst
+    - match: '\b(true|false|none|auto)\b'
+      scope: constant.language.typst
+    - match: '"([^"\\]|\\.)*"'
+      scope: string.quoted.double.typst
+    - match: '\b\d+(\.\d+)?(pt|mm|cm|in|em|fr|%|deg|rad)?\b'
+      scope: constant.numeric.typst
+
+  labels-and-refs:
+    - match: '<[a-zA-Z0-9_:-]+>'
+      scope: entity.name.label.typst
+    - match: '@[a-zA-Z0-9_:-]+'
+      scope: variable.other.reference.typst
+
+  formatting:
+    - match: '\*[^*\n]+\*'
+      scope: markup.bold.typst
+    - match: '_[^_\n]+_'
+      scope: markup.italic.typst
+    - match: '^(\s*)([-+]|\/)(\s+)'
+      captures:
+        2: punctuation.definition.list.typst

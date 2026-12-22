@@ -455,6 +455,8 @@ struct Views {
 	code:     Option<CodeHandle>,
 	/// The rendered Markdown editor.
 	markdown: Option<crate::markdown::MarkdownHandle>,
+	/// The rendered WYSIWYG Typst editor (`Kind::Typst` in `Mode::Rendered`).
+	typst:    Option<crate::typst::TypstHandle>,
 	/// The hex view (binaries, "View as hex"), mounted on first need.
 	hex:      Option<HexHandle>,
 	/// The Word document view (Document mode), mounted on first need.
@@ -803,6 +805,7 @@ impl FileView {
 				media:    MediaView::new(body, tools).without_external_card(),
 				code:     None,
 				markdown: None,
+				typst:    None,
 				hex:      None,
 				docx:     None,
 				markup:   None,
@@ -1067,6 +1070,16 @@ impl FileView {
 			.map(crate::markdown::MarkdownHandle::root)
 	}
 
+	/// The rendered Typst editor handle, when mounted.
+	pub const fn typst(&self) -> Option<crate::typst::TypstHandle> {
+		self.views.typst
+	}
+
+	/// The rendered Typst editor's root element, when mounted.
+	pub fn typst_root(&self) -> Option<NodeId> {
+		self.views.typst.map(crate::typst::TypstHandle::root)
+	}
+
 	/// Mounts the block's code view into the body unless it is there, its
 	/// rail a column beside the text (the git block's: changes, matches).
 	pub fn ensure_code(&mut self, ui: &mut UiDocument) -> CodeHandle {
@@ -1235,6 +1248,12 @@ impl FileView {
 			self.mode != Mode::Document || self.views.docx.as_ref().is_some_and(DocxView::settled);
 		let markup = !(self.mode == Mode::Rendered && self.kind == Kind::Markup)
 			|| self.views.markup.as_ref().is_some_and(MarkupView::settled);
+		let typst = !(self.mode == Mode::Rendered && self.kind == Kind::Typst)
+			|| self
+				.views
+				.typst
+				.and_then(|h| h.view(ui))
+				.is_none_or(crate::typst::TypstView::settled);
 		let pdf = self.mode != Mode::Pdf
 			|| self
 				.views
@@ -1285,6 +1304,7 @@ impl FileView {
 			&& model
 			&& docx
 			&& markup
+			&& typst
 			&& pdf
 			&& slides
 			&& archive
@@ -1728,6 +1748,7 @@ impl FileView {
 				let selections = self.code()?.view(ui)?.selections();
 				Some((selections.primary(), selections.len()))
 			},
+			Mode::Rendered if self.kind == Kind::Typst => Some((self.typst()?.view(ui)?.selection(), 1)),
 			Mode::Rendered => Some((self.markdown()?.view(ui)?.selection(), 1)),
 			_ => None,
 		}
@@ -1772,6 +1793,10 @@ impl FileView {
 				}
 				facts
 			}),
+			Mode::Rendered if self.kind == Kind::Typst => self
+				.typst()
+				.and_then(|h| h.view(ui))
+				.map(|t| t.summary().to_owned()),
 			Mode::Rendered => self
 				.markdown()
 				.and_then(|h| h.view(ui))
@@ -1986,7 +2011,7 @@ fn apply_prefs(
 	ui.set_ime(code.root(), prefs.ime);
 	code.set_line_height(
 		ui,
-		if matches!(kind, Kind::Markdown | Kind::Markup) {
+		if matches!(kind, Kind::Markdown | Kind::Markup | Kind::Typst) {
 			PROSE_LINE_HEIGHT
 		} else {
 			prefs.line_height
@@ -2065,6 +2090,8 @@ const fn chrome(kind: Kind, mode: Mode, rendered: bool) -> Chrome {
 	let modes: &'static [Mode] = match kind {
 		Kind::Markdown if rendered => &[Mode::Rendered, Mode::Source],
 		Kind::Markdown => &[Mode::Source, Mode::Rendered],
+		Kind::Typst if rendered => &[Mode::Rendered, Mode::Source],
+		Kind::Typst => &[Mode::Source, Mode::Rendered],
 		Kind::Markup if rendered => &[Mode::Rendered, Mode::Source],
 		Kind::Markup => &[Mode::Source, Mode::Rendered],
 		Kind::Vector => &[Mode::Image, Mode::Source],
@@ -2121,6 +2148,7 @@ const fn kind_name(kind: Kind) -> &'static str {
 	match kind {
 		Kind::Code => "code",
 		Kind::Markdown => "markdown",
+		Kind::Typst => "typst",
 		Kind::Image => "image",
 		Kind::Vector => "svg",
 		Kind::Model => "model",
@@ -2249,14 +2277,19 @@ fn touch_find(ui: &mut UiDocument, root: NodeId) {
 /// Undoes (`redo`: redoes) block `root`'s last edit in the shown text view,
 /// as ⌘Z (⇧⌘Z) does: a phone's Undo and Redo in its top bar.
 pub fn undo(ui: &mut UiDocument, root: NodeId, redo: bool) {
-	let Some(target) = FileHandle::from_root(root).view(ui).map(|v| {
-		(v.mode == Mode::Rendered && v.kind != Kind::Markup, v.views.markdown, v.views.code)
+	let Some((kind, mode, md, typst, code)) = FileHandle::from_root(root).view(ui).map(|v| {
+		(v.kind, v.mode, v.views.markdown, v.views.typst, v.views.code)
 	}) else {
 		return;
 	};
-	match target {
-		(true, Some(md), _) => crate::markdown::history_step(ui, md.root(), redo),
-		(false, _, Some(code)) => {
+	match (mode, kind, md, typst, code) {
+		(Mode::Rendered, Kind::Typst, _, Some(typst), _) => {
+			crate::typst::input::history_step(ui, typst.root(), redo);
+		},
+		(Mode::Rendered, k, Some(md), _, _) if k != Kind::Markup => {
+			crate::markdown::history_step(ui, md.root(), redo);
+		},
+		(_, _, _, _, Some(code)) if mode != Mode::Rendered => {
 			let chord = if redo {
 				stencil_code::keys::Chord::Redo
 			} else {

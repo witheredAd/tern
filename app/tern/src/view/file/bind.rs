@@ -24,7 +24,7 @@ pub(in crate::view) fn sync_preview(
 	files: &FileSettings,
 ) {
 	let meta = &doc.meta;
-	let prose = matches!(meta.kind, Kind::Markdown | Kind::Markup)
+	let prose = matches!(meta.kind, Kind::Markdown | Kind::Markup | Kind::Typst)
 		|| meta
 			.path
 			.rsplit_once('.')
@@ -132,7 +132,7 @@ impl Reaction for FilePane {
 			})
 		});
 		let prose =
-			matches!(block.kind, Kind::Markdown | Kind::Markup) || is_prose(Some(&block.file.path));
+			matches!(block.kind, Kind::Markdown | Kind::Markup | Kind::Typst) || is_prose(Some(&block.file.path));
 		let ec = files.editorconfigs.get(&doc.id).and_then(Option::as_ref);
 		let resolved = settings
 			.files

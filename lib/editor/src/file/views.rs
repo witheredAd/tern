@@ -65,6 +65,12 @@ impl FileView {
 				md.set_math_input(prefs.math_input);
 			});
 		}
+		if let Some(typst) = self.views.typst {
+			typst.with_view(ui, |ui, t| {
+				t.set_cursor(ui, prefs.cursor);
+				t.set_ime(ui, prefs.ime);
+			});
+		}
 		if let Some(hex) = self.views.hex {
 			hex.with(ui, |ui, hex| hex.set_font(ui, prefs.font));
 		}
@@ -122,6 +128,30 @@ impl FileView {
 				let name = self.shown_path();
 				let waker = self.waker.clone();
 				self.ensure_markup(ui).show_text(ui, doc, &name, &waker);
+			},
+			Mode::Rendered if self.kind == Kind::Typst => {
+				let (body, waker) = (self.frame.body, self.waker.clone());
+				let source = Rc::clone(&self.source);
+				let fresh = self.views.typst.is_none();
+				let typst = *self.views.typst.get_or_insert_with(|| {
+					crate::typst::TypstHandle::mount(ui, body, source, waker)
+				});
+				let prefs = self.prefs.clone();
+				let pending = self.fed.pending_anchor.take();
+				typst.with_view(ui, |ui, t| {
+					if fresh && let Some(ref prefs) = prefs {
+						t.set_cursor(ui, prefs.cursor);
+						t.set_ime(ui, prefs.ime);
+					}
+					t.set_editable(ui, !doc.read_only());
+					t.show(ui, doc);
+					if let Some((at, y, sel)) = pending {
+						if let Some(sel) = sel {
+							t.take_selection(sel);
+						}
+						t.set_anchor(ui, doc, crate::markdown::Anchor { offset: at, y });
+					}
+				});
 			},
 			Mode::Rendered => {
 				let (body, waker) = (self.frame.body, self.waker.clone());
@@ -499,11 +529,15 @@ impl FileView {
 			ui.toggle_class(code.root(), "ed-off", !text);
 		}
 		if let Some(md) = self.views.markdown {
-			let off = self.mode != Mode::Rendered || self.kind == Kind::Markup;
+			let off = self.mode != Mode::Rendered || matches!(self.kind, Kind::Markup | Kind::Typst);
 			ui.toggle_class(md.root(), "ed-off", off);
 			if let Some(find_host) = md.find_host(ui) {
 				ui.toggle_class(find_host, "ed-off", off);
 			}
+		}
+		if let Some(typst) = self.views.typst {
+			let off = !(self.mode == Mode::Rendered && self.kind == Kind::Typst);
+			ui.toggle_class(typst.root(), "ed-off", off);
 		}
 		if let Some(hex) = self.views.hex {
 			ui.toggle_class(hex.root(), "ed-off", self.mode != Mode::Hex);
@@ -599,6 +633,22 @@ impl FileView {
 	/// line); binaries in hex go to that byte offset of `line` rows; a
 	/// rendered Markdown document puts its caret on the nearest stop.
 	pub fn goto(&mut self, ui: &mut UiDocument, doc: &Document, line: u32, col: u32) {
+		if self.mode == Mode::Rendered && self.kind == Kind::Typst {
+			if self.views.typst.is_none() {
+				self.show(ui, Some(doc));
+			}
+			if let Some(typst) = self.views.typst {
+				let line = (line as usize).min(doc.text.len_lines().saturating_sub(1));
+				let text = doc.text.line(line);
+				let text = text.trim_end_matches(['\n', '\r']);
+				let at = text
+					.char_indices()
+					.nth(col as usize)
+					.map_or(text.len(), |(i, _)| i);
+				typst.with_view(ui, |ui, t| t.goto(ui, doc, doc.text.line_to_byte(line) + at));
+			}
+			return;
+		}
 		if self.mode == Mode::Rendered && self.kind != Kind::Markup && self.views.markdown.is_none() {
 			// Not shown yet (the goto came with the open): mount it first.
 			self.show(ui, Some(doc));
@@ -636,6 +686,12 @@ impl FileView {
 	/// view in the current mode (images, hex) or before it showed.
 	pub fn position(&mut self, ui: &mut UiDocument, doc: &Document) -> Option<Position> {
 		match self.mode {
+			Mode::Rendered if self.kind == Kind::Typst => self.views.typst.and_then(|t| {
+				t.with_view(ui, |ui, t| {
+					let anchor = t.anchor(ui);
+					Position { selection: t.selection(), top: anchor.offset, y: anchor.y }
+				})
+			}),
 			Mode::Rendered => self.views.markdown.and_then(|md| {
 				md.with_view(ui, |ui, md| {
 					let anchor = md.anchor(ui);
@@ -702,6 +758,10 @@ impl FileView {
 		if let Some(md) = self.views.markdown.take() {
 			md.release(ui);
 			ui.remove(md.root());
+		}
+		if let Some(typst) = self.views.typst.take() {
+			typst.release(ui);
+			ui.remove(typst.root());
 		}
 		self.fed.pending_anchor = None;
 		if let Some(hex) = self.views.hex.take() {
@@ -842,6 +902,9 @@ impl FileView {
 		};
 		let text = match self.mode {
 			Mode::Rendered if self.kind == Kind::Markup => None,
+			Mode::Rendered if self.kind == Kind::Typst => {
+				self.views.typst.map(crate::typst::TypstHandle::root)
+			},
 			Mode::Rendered => self
 				.views
 				.markdown
@@ -874,6 +937,9 @@ impl FileView {
 		let shown = match self.mode {
 			Mode::Rendered if self.kind == Kind::Markup => {
 				self.views.markup.as_ref().map(MarkupView::root)
+			},
+			Mode::Rendered if self.kind == Kind::Typst => {
+				self.views.typst.map(crate::typst::TypstHandle::root)
 			},
 			Mode::Rendered => self
 				.views
@@ -916,6 +982,11 @@ impl FileView {
 			Mode::Rendered if self.kind == Kind::Markup => {
 				if let Some(markup) = self.views.markup.as_ref() {
 					ui.focus(markup.root());
+				}
+			},
+			Mode::Rendered if self.kind == Kind::Typst => {
+				if let Some(typst) = self.views.typst {
+					typst.focus(ui);
 				}
 			},
 			Mode::Rendered => {
@@ -1078,6 +1149,12 @@ impl FileView {
 		}
 		tracing::debug!(from = ?self.mode, to = ?mode, "view mode changed");
 		self.fed.pending_anchor = match (self.mode, doc) {
+			(Mode::Rendered, Some(_)) if self.kind == Kind::Typst => self.views.typst.and_then(|t| {
+				t.with_view(ui, |ui, t| {
+					let a = t.anchor(ui);
+					(a.offset, a.y, Some(t.selection()))
+				})
+			}),
 			(Mode::Rendered, Some(_)) => self.views.markdown.and_then(|md| {
 				md.with_view(ui, |ui, md| {
 					let a = md.anchor(ui);

@@ -569,7 +569,7 @@ impl FileBlock {
 			Kind::Vector => FileGlyph::Vector,
 			Kind::Model => FileGlyph::Model,
 			Kind::Hex => FileGlyph::Binary,
-			Kind::Document | Kind::Markup => FileGlyph::Document,
+			Kind::Document | Kind::Markup | Kind::Typst => FileGlyph::Document,
 			Kind::Pdf => FileGlyph::Pdf,
 			Kind::Audio => FileGlyph::Audio,
 			Kind::Video => FileGlyph::Video,

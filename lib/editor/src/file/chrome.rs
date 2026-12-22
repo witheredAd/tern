@@ -279,6 +279,7 @@ impl FileView {
 		let mut more = false;
 		let text = matches!(self.mode, Mode::Text | Mode::Source);
 		let mut md_out = None;
+		let mut typst_out = None;
 		if let Some(doc) = doc {
 			// A place no show has applied yet (a mode switch).
 			if self.fed.pending_anchor.is_some() && text {
@@ -293,7 +294,7 @@ impl FileView {
 			if let Some(md) = self
 				.views
 				.markdown
-				.filter(|_| self.mode == Mode::Rendered && self.kind != Kind::Markup)
+				.filter(|_| self.mode == Mode::Rendered && !matches!(self.kind, Kind::Markup | Kind::Typst))
 			{
 				let mut out = Vec::new();
 				let md_more = md
@@ -302,6 +303,20 @@ impl FileView {
 				more |= md_more;
 				if !out.is_empty() {
 					md_out = Some((md.root(), out));
+				}
+			}
+			if let Some(typst) = self
+				.views
+				.typst
+				.filter(|_| self.mode == Mode::Rendered && self.kind == Kind::Typst)
+			{
+				let mut out = Vec::new();
+				let typst_more = typst
+					.with_view(ui, |ui, t| t.tick(ui, doc, now, window, &mut out))
+					.unwrap_or(false);
+				more |= typst_more;
+				if !out.is_empty() {
+					typst_out = Some((typst.root(), out));
 				}
 			}
 			self.sync_git_chip(ui);
@@ -337,6 +352,9 @@ impl FileView {
 		}
 		if let Some((md_root, out)) = md_out {
 			crate::markdown::report(ui, md_root, out);
+		}
+		if let Some((typst_root, out)) = typst_out {
+			crate::typst::input::report(ui, typst_root, out);
 		}
 		more |= crate::media::tick(ui, &mut [&mut self.views.media], now);
 		if let Some(hex) = self.views.hex.filter(|_| self.mode == Mode::Hex) {
@@ -416,10 +434,17 @@ impl FileView {
 			self
 				.views
 				.markdown
-				.filter(|_| self.mode == Mode::Rendered && self.kind != Kind::Markup),
+				.filter(|_| self.mode == Mode::Rendered && !matches!(self.kind, Kind::Markup | Kind::Typst)),
 			doc,
 		) {
 			md.with_view(ui, |ui, md| md.fit(ui, doc));
+		}
+		if let Some(typst) = self
+			.views
+			.typst
+			.filter(|_| self.mode == Mode::Rendered && self.kind == Kind::Typst)
+		{
+			typst.with_view(ui, |ui, t| t.fit(ui, doc));
 		}
 		if let Some(pdf) = self.views.pdf.filter(|_| self.mode == Mode::Pdf) {
 			pdf.with(ui, |ui, p| p.fit(ui));
@@ -463,6 +488,7 @@ impl FileView {
 			spec.modes = match self.kind {
 				Kind::Code => &[Mode::Hex, Mode::Text],
 				Kind::Markdown
+				| Kind::Typst
 				| Kind::Vector
 				| Kind::Markup
 				| Kind::Diagram

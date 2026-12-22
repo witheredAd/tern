@@ -418,7 +418,7 @@ impl MediaView {
 			Media::NoPreview(kind) => {
 				let (icon, detail) = match kind {
 					Kind::External => (Icon::File.any(), stencil_i18n::tr!("media_preview.not_local")),
-					Kind::Code | Kind::Markdown | Kind::Markup => {
+					Kind::Code | Kind::Markdown | Kind::Markup | Kind::Typst => {
 						(kind.icon().any(), stencil_i18n::tr!("media_preview.text"))
 					},
 					Kind::Hex => (kind.icon().any(), stencil_i18n::tr!("media_preview.binary")),

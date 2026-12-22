@@ -791,18 +791,20 @@ pub enum ContextCommand {
 /// Runs context-menu item `what` on file block `root`'s shown view.
 pub fn context_command(doc: &mut stencil_ui::Document, root: NodeId, what: ContextCommand) {
 	use stencil_ui::EditCommand;
-	let Some((mode, is_markup, code_root, hex_root, pdf_root, video_root, media_root, md_root)) =
+	let Some((mode, is_markup, is_typst, code_root, hex_root, pdf_root, video_root, media_root, md_root, typst_root)) =
 		FileHandle::from_root(root).with_view(doc, |doc, view| {
 			view.focus(doc);
 			(
 				view.mode(),
 				view.kind() == stencil_code::Kind::Markup,
+				view.kind() == stencil_code::Kind::Typst,
 				view.code().map(CodeHandle::root),
 				view.hex().map(HexHandle::root),
 				view.pdf().map(PdfHandle::root),
 				view.video_root(),
 				view.media_root(),
 				view.markdown_root(),
+				view.typst_root(),
 			)
 		})
 	else {
@@ -898,7 +900,11 @@ pub fn context_command(doc: &mut stencil_ui::Document, root: NodeId, what: Conte
 				_ => EditCommand::SelectAll,
 			};
 			if mode == Mode::Rendered {
-				if let Some(md) = md_root {
+				if is_typst {
+					if let Some(typst) = typst_root {
+						crate::typst::input::menu_command(doc, typst, cmd);
+					}
+				} else if let Some(md) = md_root {
 					crate::markdown::menu_command(doc, md, cmd);
 				}
 			} else if let Some(code) = code_root {
